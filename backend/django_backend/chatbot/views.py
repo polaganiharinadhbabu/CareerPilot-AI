@@ -1,5 +1,7 @@
+
 from django.shortcuts import get_object_or_404
 from django.db import transaction
+from django.conf import settings
 
 from rest_framework import viewsets
 from rest_framework.decorators import api_view, action
@@ -17,6 +19,39 @@ from .serializers import (
 )
 
 from .services import generate_reply
+
+
+# Common Gemini error handler
+def handle_ai_error(error):
+
+    print(
+        f"Gemini Error Type: {type(error).__name__}",
+        flush=True
+    )
+
+    print(
+        f"Gemini Error Code: {getattr(error, 'code', 'N/A')}",
+        flush=True
+    )
+
+    print(
+        f"Gemini Error Status: {getattr(error, 'status', 'N/A')}",
+        flush=True
+    )
+
+    print(
+        f"Gemini Model: {settings.GEMINI_MODEL}",
+        flush=True
+    )
+
+    print(
+        f"API Key Configured: {bool(settings.GEMINI_API_KEY)}",
+        flush=True
+    )
+
+    return Response({
+        "error": "AI service temporarily unavailable"
+    }, status=503)
 
 
 # Basic chatbot API
@@ -40,11 +75,9 @@ def chat(request):
             "reply": reply
         })
 
-    except (errors.APIError, ValueError):
+    except (errors.APIError, ValueError) as e:
 
-        return Response({
-            "error": "AI service temporarily unavailable"
-        }, status=503)
+        return handle_ai_error(e)
 
 
 # Conversation CRUD
@@ -97,11 +130,9 @@ class ConversationViewSet(viewsets.ModelViewSet):
 
             reply = generate_reply(message, history)
 
-        except (errors.APIError, ValueError):
+        except (errors.APIError, ValueError) as e:
 
-            return Response({
-                "error": "AI service unavailable"
-            }, status=503)
+            return handle_ai_error(e)
 
         with transaction.atomic():
 
@@ -187,11 +218,9 @@ def message_detail(request, pk):
             history
         )
 
-    except (errors.APIError, ValueError):
+    except (errors.APIError, ValueError) as e:
 
-        return Response({
-            "error": "AI service unavailable"
-        }, status=503)
+        return handle_ai_error(e)
 
 
     with transaction.atomic():
@@ -261,11 +290,9 @@ def regenerate(request, pk):
             history
         )
 
-    except (errors.APIError, ValueError):
+    except (errors.APIError, ValueError) as e:
 
-        return Response({
-            "error": "AI service unavailable"
-        }, status=503)
+        return handle_ai_error(e)
 
     with transaction.atomic():
 
