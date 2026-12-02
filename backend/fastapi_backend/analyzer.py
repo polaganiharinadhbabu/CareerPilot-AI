@@ -1,3 +1,4 @@
+
 import os
 
 from io import BytesIO
@@ -20,18 +21,21 @@ load_dotenv(
 
 
 # Gemini API configuration
+API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+
 client = genai.Client(
-    api_key=os.getenv("GEMINI_API_KEY")
+    api_key=API_KEY
 )
 
 
-# Primary and fallback AI models
+# Gemini model configuration
 MODELS = [
     os.getenv(
         "GEMINI_MODEL",
         "gemini-3.5-flash-lite"
     ).strip()
 ]
+
 
 # Extract text from PDF or DOCX
 def extract_text(filename, content):
@@ -131,13 +135,17 @@ def analyze_resume(resume_text, job_description=""):
 
     last_error = None
 
-    # Try each model until one succeeds
     for model in MODELS:
 
         try:
 
             print(
                 f"Trying model: {model}",
+                flush=True
+            )
+
+            print(
+                f"API Key Configured: {bool(API_KEY)}",
                 flush=True
             )
 
@@ -168,7 +176,6 @@ def analyze_resume(resume_text, job_description=""):
                     "AI returned an empty analysis"
                 )
 
-            # Validate AI response
             result = AnalysisResult.model_validate_json(
                 response.text
             )
@@ -185,20 +192,53 @@ def analyze_resume(resume_text, job_description=""):
             last_error = e
 
             print(
-                f"{model} failed with error: {e.code}",
+                "========== GEMINI API ERROR ==========",
+                flush=True
+            )
+
+            print(
+                f"Gemini Error Type: {type(e).__name__}",
+                flush=True
+            )
+
+            print(
+                f"Gemini Error Code: {getattr(e, 'code', 'N/A')}",
+                flush=True
+            )
+
+            print(
+                f"Gemini Error Status: {getattr(e, 'status', 'N/A')}",
+                flush=True
+            )
+
+            # Redact the API key if present in the error
+            error_message = str(
+                getattr(e, "message", "Unknown API error")
+            )
+
+            if API_KEY:
+                error_message = error_message.replace(
+                    API_KEY, "[REDACTED]"
+                )
+
+            print(
+                f"Gemini Error Message: {error_message}",
+                flush=True
+            )
+
+            print(
+                f"Gemini Model: {model}",
+                flush=True
+            )
+
+            print(
+                "======================================",
                 flush=True
             )
 
             if e.code in [404, 429, 500, 502, 503, 504]:
-
-                print(
-                    "Trying next model...",
-                    flush=True
-                )
-
                 continue
 
-            # Do not retry authentication or invalid request errors
             raise
 
         except ValueError as e:
@@ -210,9 +250,13 @@ def analyze_resume(resume_text, job_description=""):
                 flush=True
             )
 
+            print(
+                f"Validation Error Type: {type(e).__name__}",
+                flush=True
+            )
+
             continue
 
-    # All models failed
     raise ValueError(
         "All configured AI models failed"
     ) from last_error
