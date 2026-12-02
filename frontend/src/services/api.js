@@ -1,4 +1,7 @@
 import axios from "axios";
+console.log("Django Backend:", import.meta.env.VITE_DJANGO_URL);
+
+console.log("FastAPI Backend:", import.meta.env.VITE_FASTAPI_URL);
 
 export const djangoAPI = axios.create({
   baseURL: import.meta.env.VITE_DJANGO_URL
